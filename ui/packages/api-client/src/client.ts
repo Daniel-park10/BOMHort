@@ -94,6 +94,22 @@ export class BomhortApiClient {
     return (await res.json()) as T;
   }
 
+  private async post<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+    const url = `${this.baseUrl}${path}`;
+    const res = await this.fetchFn(url, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...this.headers,
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal,
+    });
+    if (!res.ok) throw new ApiError(res.status, url, await res.text());
+    return (await res.json()) as T;
+  }
+
   getDashboardStats(owner: OwnerFilter = {}, signal?: AbortSignal): Promise<DashboardStats> {
     return this.get(`/stats/dashboard${query({ ...owner })}`, signal);
   }
@@ -168,6 +184,10 @@ export class BomhortApiClient {
 
   getVEXStatements(page = 1, pageSize = 50, signal?: AbortSignal): Promise<PaginatedResponse<VEXStatementItem>> {
     return this.get(`/vex/statements${query({ page, page_size: pageSize })}`, signal);
+  }
+
+  syncUpstreamVEX(signal?: AbortSignal): Promise<{ applied: number; status: string }> {
+    return this.post('/vex/upstream/sync', undefined, signal);
   }
 
   getLicenseExceptions(signal?: AbortSignal): Promise<LicenseExceptionsFile> {

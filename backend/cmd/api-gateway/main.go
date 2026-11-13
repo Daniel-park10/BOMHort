@@ -42,6 +42,9 @@ import (
 // the mux registration and the CORS per-route method scoping can't drift.
 const uploadPath = "/api/v1/sboms/upload"
 
+// vexUpstreamSyncPath triggers on-demand upstream VEX subscription sync (#538).
+const vexUpstreamSyncPath = "/api/v1/vex/upstream/sync"
+
 // uploadCleanupTimeout bounds the best-effort S3 RemoveObject issued when an
 // upload was already staged but its ingestion-job enqueue failed. Runs on a
 // fresh context (the request's may be cancelled), so it needs its own deadline.
@@ -923,6 +926,9 @@ func main() {
 	// whose extraction yielded nothing (Syft dir: scans, pkg:generic roots).
 	mux.HandleFunc("PATCH /api/v1/sboms/{id}", patchSBOMSourceHandler(cfg, chClient, chClient))
 
+	// On-demand upstream VEX sync (#538).
+	mux.HandleFunc("POST "+vexUpstreamSyncPath, upstreamVEXSyncHandler(cfg, chClient))
+
 	// CORS + security middleware for Angular dev server.
 	// Order (outermost first): security headers → rate limit → CORS → auth → mux.
 	// Auth sits closest to the mux so 401s still get CORS + security headers.
@@ -1157,10 +1163,9 @@ func corsMiddleware(allowedOrigins string, next http.Handler) http.Handler {
 			}
 		}
 
-		// POST is only ever valid on the upload route — advertising it on every
-		// endpoint would be misleading for what is otherwise a read-only API.
+		// POST is valid on the upload route and upstream VEX sync route (#538).
 		allowedMethods := "GET, OPTIONS"
-		if r.URL.Path == uploadPath {
+		if r.URL.Path == uploadPath || r.URL.Path == vexUpstreamSyncPath {
 			allowedMethods = "GET, POST, OPTIONS"
 		}
 		w.Header().Set("Access-Control-Allow-Methods", allowedMethods)
