@@ -37,6 +37,7 @@ type Tab = 'vulns' | 'licenses' | 'deps' | 'vex';
         <span class="product-version" *ngIf="detail.document_version" [title]="'Product version: ' + detail.document_version">{{ detail.document_version }}</span>
         <span class="badge">{{ detail.spdx_version }}</span>
         <button class="download-btn" title="Download original SBOM" (click)="downloadSbom()">⬇ Download</button>
+        <a class="download-btn" title="Download attribution NOTICE file" [href]="getNoticeUrl()" download>📄 NOTICE</a>
       </div>
 
       <div class="source-row" *ngIf="detail.source_repo || detail.source_ref">
@@ -583,6 +584,11 @@ export class SbomDetailComponent implements OnInit {
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
+  }
+
+  getNoticeUrl(): string {
+    if (!this.detail) return '';
+    return this.api.getSbomNoticesUrl(this.detail.sbom_id);
   }
 
   toggleLicense(licenseId: string): void {
