@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -513,8 +514,9 @@ func TestLoad_SBOMDirDisabled(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load() error: %v", err)
 	}
-	if got, err := cfg.LocalSBOMPath("pushed/a.spdx.json"); err != nil || got != "/tmp/sboms/pushed/a.spdx.json" {
-		t.Errorf("LocalSBOMPath = %q, %v; want /tmp/sboms/pushed/a.spdx.json", got, err)
+	want := filepath.FromSlash("/tmp/sboms/pushed/a.spdx.json")
+	if got, err := cfg.LocalSBOMPath("pushed/a.spdx.json"); err != nil || got != want {
+		t.Errorf("LocalSBOMPath = %q, %v; want %q", got, err, want)
 	}
 
 	t.Setenv("SBOM_DIR_DISABLED", "true")
@@ -531,4 +533,41 @@ func TestLoad_SBOMDirDisabled(t *testing.T) {
 	if got, err := cfg.LocalSBOMPath("pushed/a.spdx.json"); err == nil {
 		t.Errorf("LocalSBOMPath = %q, want an error without a shared directory", got)
 	}
+}
+
+func TestLoad_ScanConfigValidation(t *testing.T) {
+	t.Run("defaults", func(t *testing.T) {
+		cfg, err := Load()
+		if err != nil {
+			t.Fatalf("Load() error: %v", err)
+		}
+		if cfg.ScanTimeout != 60 {
+			t.Errorf("ScanTimeout = %d, want 60", cfg.ScanTimeout)
+		}
+		if cfg.ScanMaxPURLs != 2000 {
+			t.Errorf("ScanMaxPURLs = %d, want 2000", cfg.ScanMaxPURLs)
+		}
+	})
+
+	t.Run("invalid_max_purls", func(t *testing.T) {
+		t.Setenv("SCAN_MAX_PURLS", "0")
+		if _, err := Load(); err == nil {
+			t.Error("expected error for SCAN_MAX_PURLS=0")
+		}
+		t.Setenv("SCAN_MAX_PURLS", "-10")
+		if _, err := Load(); err == nil {
+			t.Error("expected error for negative SCAN_MAX_PURLS")
+		}
+	})
+
+	t.Run("invalid_timeout", func(t *testing.T) {
+		t.Setenv("SCAN_TIMEOUT", "0")
+		if _, err := Load(); err == nil {
+			t.Error("expected error for SCAN_TIMEOUT=0")
+		}
+		t.Setenv("SCAN_TIMEOUT", "-5")
+		if _, err := Load(); err == nil {
+			t.Error("expected error for negative SCAN_TIMEOUT")
+		}
+	})
 }
