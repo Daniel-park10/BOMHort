@@ -409,6 +409,16 @@ func main() {
 			writeError(w, http.StatusBadRequest, "Invalid SBOM ID")
 			return
 		}
+		exists, err := chClient.SBOMExists(r.Context(), sbomID)
+		if err != nil {
+			log.Printf("ERROR: check sbom existence for %s: %v", sanitizeLogParam(sbomID), err)
+			writeError(w, http.StatusInternalServerError, "Failed to check SBOM existence")
+			return
+		}
+		if !exists {
+			writeError(w, http.StatusNotFound, "SBOM not found")
+			return
+		}
 		format := r.URL.Query().Get("format")
 		if format != "" && format != "sarif" {
 			writeError(w, http.StatusBadRequest, "Invalid format (expected sarif)")
@@ -446,7 +456,6 @@ func main() {
 		if format == "sarif" {
 			writeSARIF(w, http.StatusOK, vulns)
 			return
-		}
 		}
 		writeJSON(w, http.StatusOK, vulns)
 	})
@@ -712,6 +721,16 @@ func main() {
 			writeError(w, http.StatusBadRequest, "Invalid project name")
 			return
 		}
+		exists, err := chClient.ProjectExists(r.Context(), name)
+		if err != nil {
+			log.Printf("ERROR: check project existence for %s: %v", sanitizeLogParam(name), err)
+			writeError(w, http.StatusInternalServerError, "Failed to check project existence")
+			return
+		}
+		if !exists {
+			writeError(w, http.StatusNotFound, "Project not found")
+			return
+		}
 		format := r.URL.Query().Get("format")
 		if format != "" && format != "sarif" {
 			writeError(w, http.StatusBadRequest, "Invalid format (expected sarif)")
@@ -739,7 +758,6 @@ func main() {
 		if format == "sarif" {
 			writeSARIF(w, http.StatusOK, items)
 			return
-		}
 		}
 		writeJSON(w, http.StatusOK, items)
 	})
