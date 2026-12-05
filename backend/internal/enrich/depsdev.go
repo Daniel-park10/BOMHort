@@ -10,6 +10,7 @@ import (
 
 	json "github.com/goccy/go-json"
 
+	"github.com/seebom-labs/bomhort/backend/internal/advisory"
 	"github.com/seebom-labs/bomhort/backend/internal/depsdev"
 )
 
@@ -50,13 +51,34 @@ func (p PackageRef) LatestSubject() string { return strings.ToLower(p.System) + 
 func (p PackageRef) ReleaseSubject() string { return p.LatestSubject() + "@" + p.Version }
 
 // PackageFromPURL maps a PURL to its deps.dev package. It reuses the
-// mapping the license resolver already relies on.
+// mapping the license resolver already relies on, plus RubyGems, which
+// deps.dev serves but the license resolver does not need.
 func PackageFromPURL(purl string) (PackageRef, bool) {
-	pv, ok := depsdev.ExtractPackageVersion(purl)
-	if !ok {
+	if pv, ok := depsdev.ExtractPackageVersion(purl); ok {
+		return PackageRef{System: pv.System, Name: pv.Name, Version: pv.Version}, true
+	}
+	p, ok := advisory.ParsePURL(purl)
+	if !ok || p.Type() != "gem" {
 		return PackageRef{}, false
 	}
-	return PackageRef{System: pv.System, Name: pv.Name, Version: pv.Version}, true
+	name := strings.TrimPrefix(p.Key(), "gem/")
+	v := p.Version()
+	if name == "" || strings.ContainsAny(name, "/ ") || v == "" || strings.ContainsAny(v, " ,<>=~^*") {
+		return PackageRef{}, false
+	}
+	return PackageRef{System: "RUBYGEMS", Name: name, Version: v}, true
+}
+
+// depsDevTypes are the PURL types deps.dev covers. A PURL of one of them
+// that still does not map has no exact version (a manifest range), which
+// is reported as such instead of "ecosystem not covered".
+var depsDevTypes = map[string]bool{"npm": true, "pypi": true, "maven": true, "golang": true, "cargo": true, "nuget": true, "gem": true}
+
+func unmappedReason(purl string) string {
+	if depsDevTypes[purlType(purl)] {
+		return ReasonNoVersion
+	}
+	return ReasonUnsupported
 }
 
 type depsDevPackage struct {

@@ -210,7 +210,11 @@ func (e *Engine) refreshPackages(ctx context.Context, purls []string, now time.T
 	for _, p := range purls {
 		ref, ok := PackageFromPURL(p)
 		if !ok {
-			sr.Unsupported[purlType(p)]++
+			if unmappedReason(p) == ReasonNoVersion {
+				sr.Unsupported[purlType(p)+" (no exact version)"]++
+			} else {
+				sr.Unsupported[purlType(p)]++
+			}
 			continue
 		}
 		key := ref.LatestSubject()
@@ -408,8 +412,9 @@ func (e *Engine) Evaluate(ctx context.Context, purls []string) ([]PackageIntel, 
 		pi := &out[i]
 		pi.Distance = DistanceUnknown
 		if !okRef[i] {
-			pi.Latest = NotEvaluated(SignalLatest, "", DepsDevName, ReasonUnsupported)
-			pi.Release = NotEvaluated(SignalRelease, "", DepsDevName, ReasonUnsupported)
+			reason := unmappedReason(purls[i])
+			pi.Latest = NotEvaluated(SignalLatest, "", DepsDevName, reason)
+			pi.Release = NotEvaluated(SignalRelease, "", DepsDevName, reason)
 		} else {
 			ref := refs[i]
 			pi.Latest = readFact(latest, SignalLatest, ref.LatestSubject(), DepsDevName, now)
