@@ -61,9 +61,10 @@ describe('SbomIntelligenceComponent', () => {
   it('shows the summary cards and one row per package', () => {
     const { fixture } = render();
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('.num.danger')?.textContent?.trim()).toBe('1');
+    expect(el.querySelector('.intel-summary-count.danger')?.textContent?.trim()).toBe('1');
     expect(el.querySelectorAll('tbody tr').length).toBe(3);
-    expect(el.textContent).toContain('debian 10 · eol');
+    expect(el.querySelector('tbody tr .cycle')?.textContent?.trim()).toBe('debian 10');
+    expect(el.querySelector('tbody tr .eol-eol')?.textContent?.trim()).toBe('eol');
     expect(el.textContent).toContain('ended 2024-06-30');
     expect(el.textContent).toContain('deprecated');
   });
@@ -97,8 +98,8 @@ describe('SbomIntelligenceComponent', () => {
       .flush({ ...response, summary: { ...response.summary, security_only: 2, eol_within_90_days: 1 } });
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    const card = Array.from(el.querySelectorAll('.card')).find((e) => e.textContent?.includes('Security fixes only'));
-    expect(card?.querySelector('.num')?.textContent?.trim()).toBe('2');
+    const card = Array.from(el.querySelectorAll('.intel-summary-item')).find((e) => e.textContent?.includes('Security fixes only'));
+    expect(card?.querySelector('.intel-summary-count')?.textContent?.trim()).toBe('2');
     expect(el.querySelector('.soon')?.textContent).toContain('1 reach end of life within 90 days');
   });
 

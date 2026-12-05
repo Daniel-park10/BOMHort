@@ -22,10 +22,10 @@ import { VulnAliasesComponent } from '../../shared/vuln-aliases/vuln-aliases.com
 import { AdvisoryBadgeComponent } from '../../shared/advisory-badge/advisory-badge.component';
 import { ExploitBadgeComponent } from '../../shared/exploit-badge/exploit-badge.component';
 import { primaryVulnId } from '../../shared/vuln-identity';
+import { SbomIntelligenceComponent } from './sbom-intelligence.component';
 
 type Tab = 'vulns' | 'licenses' | 'deps' | 'vex' | 'intel';
 
-import { SbomIntelligenceComponent } from './sbom-intelligence.component';
 @Component({
   selector: 'app-sbom-detail',
   standalone: true,

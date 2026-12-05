@@ -41,19 +41,19 @@ describe('EolFleetComponent', () => {
     http.expectOne((r) => r.url.endsWith('/eol')).flush(rows);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelectorAll('tr.row').length).toBe(2);
-    expect(el.querySelector('tr.detail')).toBeNull();
+    expect(el.querySelectorAll('tr.eol-row').length).toBe(2);
+    expect(el.querySelector('tr.detail-row')).toBeNull();
 
-    (el.querySelector('tr.row') as HTMLElement).click();
+    (el.querySelector('tr.eol-row') as HTMLElement).click();
     fixture.detectChanges();
-    const links = Array.from(el.querySelectorAll('tr.detail a')) as HTMLAnchorElement[];
+    const links = Array.from(el.querySelectorAll('tr.detail-row a')) as HTMLAnchorElement[];
     expect(links.map((a) => a.textContent?.trim())).toEqual(['api.spdx.json', 'web.spdx.json']);
     expect(links[0].getAttribute('href')).toBe('/sboms/a');
-    expect(el.querySelector('tr.detail')?.textContent).toContain('and 1 more');
+    expect(el.querySelector('tr.detail-row')?.textContent).toContain('and 1 more');
 
-    (el.querySelector('tr.row') as HTMLElement).click();
+    (el.querySelector('tr.eol-row') as HTMLElement).click();
     fixture.detectChanges();
-    expect(el.querySelector('tr.detail')).toBeNull();
+    expect(el.querySelector('tr.detail-row')).toBeNull();
   });
 
   it('sends the status filter and says when loading failed', () => {
