@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -124,6 +125,22 @@ type Config struct {
 	// each index (EXPLOIT_SOURCES, EXPLOIT_<SOURCE>_URL).
 	SkipExploitRefs bool
 	ExploitFeeds    []exploit.Feed
+
+	// Dependency intelligence (cve-refresher writes, API reads):
+	// latest version, publication status and lifecycle of packages.
+	// SkipEnrichment turns the daily refresh off; EnrichOffline keeps it
+	// from calling any source (air-gapped installs read only what a mirror
+	// or an earlier run stored). The base URLs point at mirrors.
+	SkipEnrichment     bool
+	EnrichOffline      bool
+	SkipLatestVersion  bool
+	SkipEOL            bool
+	DepsDevBaseURL     string
+	EOLBaseURL         string
+	EOLProductsFile    string
+	EnrichMaxPackages  int
+	EnrichTimeoutMins  int
+	EnrichRefreshHours int
 
 	// Feature flags
 	SkipOSV                   bool     // Skip OSV vulnerability lookups (fast ingestion, licenses only)
@@ -356,6 +373,28 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 	cfg.ExploitFeeds = feeds
+
+	cfg.SkipEnrichment = getEnvBool("SKIP_ENRICHMENT", false)
+	cfg.EnrichOffline = getEnvBool("ENRICH_OFFLINE", false)
+	cfg.SkipLatestVersion = getEnvBool("SKIP_LATEST_VERSION_RESOLVE", false)
+	cfg.SkipEOL = getEnvBool("SKIP_EOL", false)
+	cfg.DepsDevBaseURL = strings.TrimRight(getEnv("DEPSDEV_BASE_URL", ""), "/")
+	cfg.EOLBaseURL = strings.TrimRight(getEnv("EOL_BASE_URL", ""), "/")
+	cfg.EOLProductsFile = getEnv("EOL_PRODUCTS_FILE", "/data/config/eol-products.json")
+	cfg.EnrichMaxPackages = getEnvInt("ENRICH_MAX_PACKAGES", 20000)
+	cfg.EnrichTimeoutMins = getEnvInt("ENRICH_TIMEOUT_MINUTES", 30)
+	cfg.EnrichRefreshHours = getEnvInt("ENRICH_REFRESH_HOURS", 24)
+	if cfg.EnrichMaxPackages < 0 || cfg.EnrichTimeoutMins <= 0 || cfg.EnrichRefreshHours <= 0 {
+		return nil, fmt.Errorf("ENRICH_MAX_PACKAGES must be >= 0, ENRICH_TIMEOUT_MINUTES and ENRICH_REFRESH_HOURS > 0")
+	}
+	for name, raw := range map[string]string{"DEPSDEV_BASE_URL": cfg.DepsDevBaseURL, "EOL_BASE_URL": cfg.EOLBaseURL} {
+		if raw == "" {
+			continue
+		}
+		if u, err := url.Parse(raw); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+			return nil, fmt.Errorf("invalid %s %q (want http(s)://host)", name, raw)
+		}
+	}
 
 	switch cfg.MCPTransport {
 	case MCPTransportStdio, MCPTransportHTTP:

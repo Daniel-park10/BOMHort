@@ -806,3 +806,75 @@ export interface NamespaceStats {
   license_breakdown: Record<string, number>;
   last_ingested?: string;
 }
+
+// ── Dependency intelligence (#509 outdated, #510 end of life, #529 publication status) ──
+
+export interface FactStatus {
+  state: 'ok' | 'not_found' | 'not_evaluated';
+  source?: string;
+  reason?: string;
+  fetched_at?: string;
+}
+
+export interface PackageIntelligence {
+  name: string;
+  version: string;
+  purl: string;
+  dependency_scope: string;
+  latest_version?: string;
+  version_distance: 'current' | 'patch' | 'minor' | 'major' | 'unknown';
+  latest: FactStatus;
+  release_status?: 'ok' | 'deprecated';
+  published_at?: string;
+  deprecated_reason?: string;
+  release: FactStatus;
+  eol_product?: string;
+  eol_cycle?: string;
+  eol_status?: 'supported' | 'security-only' | 'eol' | 'unknown';
+  eol_date?: string;
+  support_end?: string;
+  cycle_latest?: string;
+  days_to_eol?: number;
+  eol: FactStatus;
+}
+
+export interface IntelligenceSummary {
+  packages: number;
+  current: number;
+  outdated_patch: number;
+  outdated_minor: number;
+  outdated_major: number;
+  version_unknown: number;
+  deprecated: number;
+  eol: number;
+  security_only: number;
+  eol_within_90_days: number;
+  latest_evaluated: number;
+  release_evaluated: number;
+  eol_mapped: number;
+}
+
+export interface SBOMIntelligence {
+  sbom_id: string;
+  summary: IntelligenceSummary;
+  packages: PaginatedResponse<PackageIntelligence>;
+}
+
+export interface IntelligenceFilter {
+  outdated?: '' | 'any' | 'patch' | 'minor' | 'major' | 'current' | 'unknown';
+  eol?: '' | 'any' | 'eol' | 'security-only' | 'supported' | 'unknown';
+  deprecated?: boolean;
+}
+
+export interface EOLProductUsage {
+  product: string;
+  cycle: string;
+  status: string;
+  eol_date?: string;
+  support_end?: string;
+  cycle_latest?: string;
+  days_to_eol?: number;
+  packages: number;
+  sboms: number;
+  fact: FactStatus;
+}

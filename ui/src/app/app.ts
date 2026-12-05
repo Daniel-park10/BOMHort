@@ -33,6 +33,7 @@ import { LoadingBarComponent } from './shared/loading-bar/loading-bar.component'
         <a routerLink="/dependencies" routerLinkActive="active">Dependencies</a>
         <a routerLink="/package-search" routerLinkActive="active">Pkg Search</a>
         <a routerLink="/version-skew" routerLinkActive="active">Version Skew</a>
+        <a routerLink="/eol" routerLinkActive="active">End of Life</a>
       </div>
       <app-global-search></app-global-search>
       <button class="theme-toggle" (click)="toggleTheme()" [title]="dark ? 'Light mode' : 'Dark mode'">

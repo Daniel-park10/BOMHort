@@ -1,5 +1,8 @@
 import type {
   OwnerFilter,
+  EOLProductUsage,
+  IntelligenceFilter,
+  SBOMIntelligence,
   VulnListFilter,
   AffectedProject,
   ArchivedPackageInfo,
@@ -220,6 +223,16 @@ export class BomhortApiClient {
     return this.get(`/sboms/${sbomId}/licenses`, signal);
   }
 
+  getSbomIntelligence(sbomId: string, page = 1, pageSize = 50, filter: IntelligenceFilter = {}, signal?: AbortSignal): Promise<SBOMIntelligence> {
+    return this.get(`/sboms/${sbomId}/intelligence${query({
+      page, page_size: pageSize, outdated: filter.outdated ?? '', eol: filter.eol ?? '',
+      deprecated: filter.deprecated ? 'true' : '',
+    })}`, signal);
+  }
+
+  getEOLFleet(project = '', status = '', signal?: AbortSignal): Promise<EOLProductUsage[]> {
+    return this.get(`/eol${query({ project, status })}`, signal);
+  }
   getSbomDownloadUrl(sbomId: string): string {
     return `${this.baseUrl}/sboms/${sbomId}/download`;
   }

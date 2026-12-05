@@ -749,6 +749,115 @@ Evidence is classified and applied per `(vuln_id, purl)` pair:
 ```
 
 
+### `GET /api/v1/sboms/{id}/intelligence`
+
+Outdated, deprecated and end-of-life packages of one SBOM (#509, #510, #529). Read from the facts
+the cve-refresher stored; the gateway never calls deps.dev or endoflife.date itself. One row per
+distinct PURL, riskiest first. See [Dependency Intelligence](../dependency-intelligence/).
+
+**Parameters:**
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `outdated` | string | all | `any` (patch, minor or major behind), `patch`, `minor`, `major`, `current`, `unknown` |
+| `eol` | string | all | `any` (eol or security-only), `eol`, `security-only`, `supported`, `unknown` |
+| `deprecated` | bool | — | `true`: only versions the registry marks deprecated |
+| `page` | uint64 | 1 | Page number |
+| `page_size` | uint64 | 50 | Items per page (max 500) |
+
+Anything else is a `400`; an unknown SBOM is a `404`. `summary` always counts the whole SBOM,
+not the filtered page.
+
+**Response:** `200 OK`
+```json
+{
+  "sbom_id": "550e8400-e29b-41d4-a716-446655440000",
+  "summary": {
+    "packages": 5, "current": 1, "outdated_patch": 0, "outdated_minor": 0, "outdated_major": 1,
+    "version_unknown": 3, "deprecated": 1, "eol": 1, "security_only": 0, "eol_within_90_days": 1,
+    "latest_evaluated": 2, "release_evaluated": 2, "eol_mapped": 2
+  },
+  "packages": {
+    "data": [
+      {
+        "name": "zlib1g", "version": "1.2.11",
+        "purl": "pkg:deb/debian/zlib1g@1.2.11?distro=debian-10", "dependency_scope": "transitive",
+        "version_distance": "unknown",
+        "latest": {"state": "not_evaluated", "source": "deps.dev", "reason": "ecosystem not covered by the source"},
+        "release": {"state": "not_evaluated", "source": "deps.dev", "reason": "ecosystem not covered by the source"},
+        "eol_product": "debian", "eol_cycle": "10", "eol_status": "eol",
+        "eol_date": "2024-06-30", "days_to_eol": -888,
+        "eol": {"state": "ok", "source": "endoflife.date", "fetched_at": "2026-12-05T11:00:00Z"}
+      },
+      {
+        "name": "lodash", "version": "3.10.1", "purl": "pkg:npm/lodash@3.10.1", "dependency_scope": "direct",
+        "latest_version": "4.17.21", "version_distance": "major",
+        "latest": {"state": "ok", "source": "deps.dev", "fetched_at": "2026-12-05T11:00:00Z"},
+        "release_status": "ok", "published_at": "2015-08-31T00:00:00Z",
+        "release": {"state": "ok", "source": "deps.dev", "fetched_at": "2026-12-05T11:00:00Z"},
+        "eol": {"state": "not_evaluated", "source": "endoflife.date", "reason": "no lifecycle product mapped"}
+      }
+    ],
+    "total": 5, "page": 1, "page_size": 50
+  }
+}
+```
+
+`state` is `ok` (value set), `not_found` (the source answered and does not know the subject) or
+`not_evaluated` (no answer: see `reason`). `version_distance` is `unknown` whenever no latest
+version is known; it is never reported as `current` without an answer.
+
+### `GET /api/v1/eol`
+
+Every product cycle (runtime, framework, OS release) running in the fleet, end of life first, then
+by days until end of life. OS packages count once per image: two hundred Debian packages of one
+image are one SBOM on Debian 10.
+
+**Parameters:**
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `project` | string | all | Only SBOMs of this project |
+| `status` | string | all | `eol`, `security-only`, `supported`, `unknown`, `not_evaluated` |
+
+**Response:** `200 OK`
+```json
+[
+  {
+    "product": "debian", "cycle": "10", "status": "eol",
+    "eol_date": "2024-06-30", "days_to_eol": -888,
+    "packages": 212, "sboms": 34,
+    "fact": {"state": "ok", "source": "endoflife.date", "fetched_at": "2026-12-05T11:00:00Z"}
+  },
+  {
+    "product": "python", "cycle": "3.12", "status": "security-only",
+    "eol_date": "2028-10-31", "support_end": "2025-04-02", "cycle_latest": "3.12.12", "days_to_eol": 696,
+    "packages": 3, "sboms": 3,
+    "fact": {"state": "ok", "source": "endoflife.date", "fetched_at": "2026-12-05T11:00:00Z"}
+  }
+]
+```
+
+### `GET /api/v1/enrichment/coverage`
+
+How many facts each source stored, per signal and state, how many have expired, and the newest
+fetch. Packages that could not be evaluated are not stored and therefore not counted here; the
+per-SBOM `summary` shows them.
+
+**Response:** `200 OK`
+```json
+{
+  "offline": false,
+  "facts": [
+    {"signal": "eol", "source": "endoflife.date", "state": "ok", "facts": 412, "expired": 0, "newest_fetch": "2026-12-05T02:03:11Z"},
+    {"signal": "latest_version", "source": "deps.dev", "state": "ok", "facts": 18234, "expired": 0, "newest_fetch": "2026-12-05T02:14:40Z"},
+    {"signal": "latest_version", "source": "deps.dev", "state": "not_found", "facts": 911, "expired": 3, "newest_fetch": "2026-12-05T02:14:40Z"}
+  ],
+  "note": "Counts of stored, definite facts. ..."
+}
+```
+
+
 ### `GET /api/v1/sboms/{id}/vex`
 
 VEX statements affecting one SBOM (#350): every statement **scoped to it**, newest first. Unscoped statements (`sbom_id = ''`, product unresolvable at ingest) are not returned — they apply to no SBOM.
