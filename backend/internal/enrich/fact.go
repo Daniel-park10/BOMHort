@@ -101,7 +101,7 @@ const (
 	ReasonDisabled      = "source disabled"
 	ReasonUnsupported   = "ecosystem not covered by the source"
 	ReasonNoMapping     = "no lifecycle product mapped"
-	ReasonNoVersion     = "package has no comparable version"
+	ReasonNoVersion     = "no exact version in the SBOM"
 	ReasonPending       = "not fetched yet"
 	ReasonUnavailable   = "source unavailable"
 	ReasonBudget        = "refresh budget exhausted"

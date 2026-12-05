@@ -105,3 +105,21 @@ func TestEOLStatus(t *testing.T) {
 		}
 	}
 }
+
+func TestPackageFromPURLGemsAndRanges(t *testing.T) {
+	ref, ok := PackageFromPURL("pkg:gem/rack-cors@3.0.0")
+	if !ok || ref.System != "RUBYGEMS" || ref.Name != "rack-cors" || ref.Version != "3.0.0" || ref.LatestSubject() != "rubygems/rack-cors" {
+		t.Fatalf("gem = %+v %v", ref, ok)
+	}
+	for _, p := range []string{"pkg:gem/rails", "pkg:gem/rails@~>7.1"} {
+		if _, ok := PackageFromPURL(p); ok {
+			t.Errorf("%s must not map without an exact version", p)
+		}
+	}
+	if r := unmappedReason("pkg:pypi/rich"); r != ReasonNoVersion {
+		t.Errorf("versionless pypi reason = %q", r)
+	}
+	if r := unmappedReason("pkg:githubactions/actions/checkout@v4"); r != ReasonUnsupported {
+		t.Errorf("githubactions reason = %q", r)
+	}
+}

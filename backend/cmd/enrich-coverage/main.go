@@ -37,6 +37,7 @@ type ecoStats struct {
 	Distance     map[string]int `json:"distance"`
 	Release      map[string]int `json:"release"`
 	Deprecated   int            `json:"deprecated"`
+	NoVersion    int            `json:"no_exact_version"`
 	EOLMapped    int            `json:"eol_mapped"`
 	EOLEvaluated int            `json:"eol_evaluated"`
 }
@@ -133,6 +134,9 @@ func main() {
 		}
 		s.Packages++
 		s.Latest[string(pi.Latest.State)]++
+		if pi.Latest.Reason == enrich.ReasonNoVersion {
+			s.NoVersion++
+		}
 		if pi.Latest.State == enrich.StateOK {
 			s.Distance[pi.Distance.String()]++
 		}
@@ -178,12 +182,12 @@ func pct(n, total int) string {
 
 func printMarkdown(r report) {
 	fmt.Printf("SBOMs: %d (unparsable %d), distinct PURLs: %d, took %s\n\n", r.SBOMs, r.ParseErrors, r.PURLs, r.Elapsed)
-	fmt.Println("| Ecosystem | Packages | Latest known | Unknown to source | Not evaluated | Major behind | Deprecated | EOL mapped |")
-	fmt.Println("|---|---:|---:|---:|---:|---:|---:|---:|")
+	fmt.Println("| Ecosystem | Packages | Latest known | Unknown to source | Not evaluated | of which no exact version | Major behind | Deprecated | EOL mapped |")
+	fmt.Println("|---|---:|---:|---:|---:|---:|---:|---:|---:|")
 	for _, s := range r.Ecosystems {
-		fmt.Printf("| %s | %d | %s | %s | %s | %d | %d | %s |\n", s.Ecosystem, s.Packages,
+		fmt.Printf("| %s | %d | %s | %s | %s | %d | %d | %d | %s |\n", s.Ecosystem, s.Packages,
 			pct(s.Latest["ok"], s.Packages), pct(s.Latest["not_found"], s.Packages), pct(s.Latest["not_evaluated"], s.Packages),
-			s.Distance["major"], s.Deprecated, pct(s.EOLMapped, s.Packages))
+			s.NoVersion, s.Distance["major"], s.Deprecated, pct(s.EOLMapped, s.Packages))
 	}
 	if len(r.EOL) > 0 {
 		fmt.Println("\n| Product cycle (status) | Packages |\n|---|---:|")
