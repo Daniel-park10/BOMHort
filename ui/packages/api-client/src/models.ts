@@ -820,7 +820,7 @@ export interface PackageIntelligence {
   name: string;
   version: string;
   purl: string;
-  dependency_scope: string;
+  dependency_scope: DependencyScope;
   latest_version?: string;
   version_distance: 'current' | 'patch' | 'minor' | 'major' | 'unknown';
   latest: FactStatus;

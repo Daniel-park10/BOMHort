@@ -76,9 +76,7 @@ import { LoadingBarComponent } from './shared/loading-bar/loading-bar.component'
       max-width: 180px;
       object-fit: contain;
     }
-    /* On narrow windows the links scroll inside the bar instead of pushing
-       the theme toggle off screen. */
-    .nav-links { display: flex; gap: 2px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+    .nav-links { display: flex; gap: 2px; flex: 1; }
     .nav-links a {
       color: var(--nav-link);
       text-decoration: none;

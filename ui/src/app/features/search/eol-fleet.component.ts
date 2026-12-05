@@ -7,7 +7,7 @@ import { EOLProductUsage } from '../../core/api.models';
 /**
  * Fleet lifecycle view (#510): every runtime, framework and OS release in
  * the fleet with its end-of-life date, end of life first. A row opens the
- * list of SBOMs that run it.
+ * SBOMs that run it. Layout follows the Version Skew page.
  */
 @Component({
   selector: 'app-eol-fleet',
@@ -15,66 +15,104 @@ import { EOLProductUsage } from '../../core/api.models';
   imports: [CommonModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="page">
+    <div class="eol-page">
       <h1>End of Life</h1>
-      <p class="sub">
+      <p class="subtitle">
         Runtimes, frameworks and OS releases running in the fleet, with the support dates published by
         endoflife.date. A cycle without data shows as not evaluated, never as supported.
       </p>
-      <div class="filters">
-        <button *ngFor="let s of statuses" [class.on]="status === s.value" (click)="setStatus(s.value)">{{ s.label }}</button>
+
+      <div class="toolbar">
+        <div class="view-toggle" role="group" aria-label="Lifecycle status filter">
+          <button *ngFor="let s of statuses" type="button" class="toggle-btn"
+                  [class.active]="status === s.value" [attr.aria-pressed]="status === s.value"
+                  (click)="setStatus(s.value)">{{ s.label }}</button>
+        </div>
       </div>
-      <table *ngIf="rows.length; else empty">
-        <thead>
-          <tr><th>Product</th><th>Cycle</th><th>Status</th><th>End of life</th><th>Security support until</th><th>Latest in cycle</th><th>Packages</th><th>SBOMs</th></tr>
-        </thead>
-        <tbody>
-          <ng-container *ngFor="let r of rows; trackBy: trackByKey">
-            <tr class="row" [class.open]="open === trackByKey(0, r)" (click)="toggle(r)">
-              <td><span class="caret">{{ open === trackByKey(0, r) ? '▾' : '▸' }}</span>{{ r.product }}</td>
-              <td class="mono">{{ r.cycle }}</td>
-              <td><span class="pill" [class]="'st-' + r.status">{{ r.status }}</span></td>
-              <td>{{ r.eol_date || '—' }} <span class="days" *ngIf="r.days_to_eol !== undefined && r.days_to_eol !== null">{{ daysLabel(r.days_to_eol) }}</span></td>
-              <td>{{ r.support_end || '—' }}</td>
-              <td class="mono">{{ r.cycle_latest || '—' }}</td>
-              <td>{{ r.packages | number }}</td>
-              <td>{{ r.sboms | number }}</td>
+
+      <div class="table-container" *ngIf="rows.length; else empty">
+        <table class="eol-table">
+          <thead>
+            <tr>
+              <th>Product</th><th>Cycle</th><th>Status</th><th>End of life</th><th>Security support until</th>
+              <th>Latest in cycle</th><th class="col-num">Packages</th><th class="col-num">SBOMs</th>
             </tr>
-            <tr class="detail" *ngIf="open === trackByKey(0, r)">
-              <td colspan="8">
-                <a *ngFor="let s of r.sbom_list" [routerLink]="['/sboms', s.sbom_id]">{{ s.name || s.sbom_id }}</a>
-                <span class="days" *ngIf="r.sboms > (r.sbom_list?.length ?? 0)">and {{ r.sboms - (r.sbom_list?.length ?? 0) | number }} more</span>
-              </td>
-            </tr>
-          </ng-container>
-        </tbody>
-      </table>
-      <ng-template #empty><p class="sub">{{ error || (loaded ? 'No product cycle matches.' : 'Loading…') }}</p></ng-template>
+          </thead>
+          <tbody>
+            <ng-container *ngFor="let r of rows; trackBy: trackByKey">
+              <tr class="eol-row" [class.expanded]="open === trackByKey(0, r)" (click)="toggle(r)">
+                <td class="product"><span class="row-toggle">{{ open === trackByKey(0, r) ? '▼' : '▶' }}</span>{{ r.product }}</td>
+                <td class="mono">{{ r.cycle }}</td>
+                <td><span class="status-badge" [ngClass]="'st-' + r.status">{{ r.status }}</span></td>
+                <td>{{ r.eol_date || '—' }} <span class="days" *ngIf="r.days_to_eol !== undefined && r.days_to_eol !== null">{{ daysLabel(r.days_to_eol) }}</span></td>
+                <td>{{ r.support_end || '—' }}</td>
+                <td class="mono">{{ r.cycle_latest || '—' }}</td>
+                <td class="col-num">{{ r.packages | number }}</td>
+                <td class="col-num">{{ r.sboms | number }}</td>
+              </tr>
+              <tr class="detail-row" *ngIf="open === trackByKey(0, r)">
+                <td colspan="8">
+                  <div class="sbom-tags">
+                    <a class="sbom-tag" *ngFor="let s of r.sbom_list" [routerLink]="['/sboms', s.sbom_id]">{{ s.name || s.sbom_id }}</a>
+                  </div>
+                  <span class="days" *ngIf="r.sboms > (r.sbom_list?.length ?? 0)">and {{ r.sboms - (r.sbom_list?.length ?? 0) | number }} more</span>
+                </td>
+              </tr>
+            </ng-container>
+          </tbody>
+        </table>
+      </div>
+      <ng-template #empty>
+        <p class="loading">{{ error || (loaded ? 'No product cycle matches.' : 'Loading lifecycle data...') }}</p>
+      </ng-template>
     </div>
   `,
   styles: [`
-    .page { padding: 24px; }
-    h1 { margin: 0 0 4px; font-size: 1.1rem; font-weight: 700; letter-spacing: -0.02em; }
-    .sub { color: var(--text-secondary); font-size: 0.78rem; margin: 0 0 12px; }
-    .filters { display: flex; gap: 6px; margin-bottom: 12px; }
-    .filters button { font-family: inherit; font-size: 0.75rem; padding: 4px 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 3px; cursor: pointer; }
-    .filters button.on { border-color: var(--accent); color: var(--accent); }
-    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
-    th { text-align: left; color: var(--text-secondary); font-weight: 600; border-bottom: 1px solid var(--border); padding: 6px 8px; }
-    td { border-bottom: 1px solid var(--border); padding: 6px 8px; }
-    .row { cursor: pointer; }
-    .row:hover, .row.open { background: var(--surface); }
-    .caret { display: inline-block; width: 14px; color: var(--text-secondary); }
-    .detail td { background: var(--surface); padding: 8px 8px 10px 30px; }
-    .detail a { display: inline-block; margin: 0 14px 4px 0; color: var(--accent); text-decoration: none; font-size: 0.76rem; }
-    .detail a:hover { text-decoration: underline; }
-    .mono { font-family: monospace; font-size: 0.74rem; }
-    .days { color: var(--text-secondary); font-size: 0.7rem; margin-left: 4px; }
-    .pill { display: inline-block; padding: 1px 6px; border-radius: 2px; font-size: 0.7rem; font-weight: 600; border: 1px solid var(--border); }
-    .st-eol { color: var(--severity-critical); border-color: var(--severity-critical); }
-    .st-security-only { color: var(--severity-high); border-color: var(--severity-high); }
-    .st-supported { color: var(--status-success); border-color: var(--status-success); }
-    .st-unknown, .st-not_evaluated, .st-not_found { color: var(--text-secondary); }
+    .eol-page { padding: 24px; height: 100%; display: flex; flex-direction: column; }
+    h1 { margin: 0; font-size: 1.1rem; font-weight: 700; letter-spacing: -0.02em; }
+    .subtitle { color: var(--text-secondary); margin: 4px 0 16px; font-size: 0.8rem; }
+    .toolbar { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+    .view-toggle { display: flex; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+    .toggle-btn {
+      background: var(--surface); border: none; cursor: pointer; font-family: inherit;
+      padding: 5px 12px; font-size: 0.74rem; color: var(--text-secondary); transition: all 0.12s;
+    }
+    .toggle-btn + .toggle-btn { border-left: 1px solid var(--border); }
+    .toggle-btn:hover { color: var(--text); }
+    .toggle-btn.active { background: var(--accent); color: var(--surface); font-weight: 600; }
+    .table-container { flex: 1; overflow: auto; }
+    .eol-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    .eol-table th {
+      text-align: left; padding: 8px 12px; font-size: 0.7rem; font-weight: 600;
+      color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em;
+      border-bottom: 2px solid var(--border); background: var(--bg);
+      position: sticky; top: 0; z-index: 1;
+    }
+    .eol-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    .eol-row { cursor: pointer; transition: background 0.1s; }
+    .eol-row:hover, .eol-row.expanded { background: var(--surface-alt); }
+    .product { font-weight: 600; }
+    .row-toggle { display: inline-block; width: 16px; font-size: 0.6rem; color: var(--text-muted); }
+    .mono { font-family: monospace; font-size: 0.78rem; }
+    .col-num { width: 80px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .days { color: var(--text-muted); font-size: 0.72rem; margin-left: 4px; }
+    .status-badge {
+      display: inline-block; padding: 2px 7px; border-radius: 2px; font-size: 0.6rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.03em; white-space: nowrap;
+    }
+    .st-eol { background: var(--severity-critical-bg); color: var(--severity-critical); }
+    .st-security-only { background: var(--severity-high-bg); color: var(--severity-high); }
+    .st-supported { background: var(--status-success-bg); color: var(--status-success); }
+    .st-unknown, .st-not_evaluated, .st-not_found { background: var(--severity-low-bg); color: var(--text-secondary); border: 1px dashed var(--border); }
+    .detail-row td { padding: 12px 12px 16px 40px; background: var(--surface-alt); border-bottom: 2px solid var(--border); }
+    .sbom-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+    .sbom-tag {
+      background: var(--bg); color: var(--accent); padding: 2px 8px; border-radius: 2px;
+      font-size: 0.7rem; border: 1px solid var(--border); text-decoration: none;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .sbom-tag:hover { border-color: var(--accent); background: var(--surface-alt); }
+    .loading { color: var(--text-muted); }
   `],
 })
 export class EolFleetComponent implements OnInit {
