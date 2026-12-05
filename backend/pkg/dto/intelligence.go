@@ -64,16 +64,24 @@ type SBOMIntelligence struct {
 
 // EOLProductUsage is one product cycle running in the fleet (GET /api/v1/eol).
 type EOLProductUsage struct {
-	Product     string     `json:"product"`
-	Cycle       string     `json:"cycle"`
-	Status      string     `json:"status"`
-	EOLDate     string     `json:"eol_date,omitempty"`
-	SupportEnd  string     `json:"support_end,omitempty"`
-	CycleLatest string     `json:"cycle_latest,omitempty"`
-	DaysToEOL   *int       `json:"days_to_eol,omitempty"`
-	Packages    int        `json:"packages"`
-	SBOMs       uint64     `json:"sboms"`
-	Fact        FactStatus `json:"fact"`
+	Product     string `json:"product"`
+	Cycle       string `json:"cycle"`
+	Status      string `json:"status"`
+	EOLDate     string `json:"eol_date,omitempty"`
+	SupportEnd  string `json:"support_end,omitempty"`
+	CycleLatest string `json:"cycle_latest,omitempty"`
+	DaysToEOL   *int   `json:"days_to_eol,omitempty"`
+	Packages    int    `json:"packages"`
+	SBOMs       uint64 `json:"sboms"`
+	// SBOMList names up to 50 of those SBOMs, sorted by file name.
+	SBOMList []SBOMRef  `json:"sbom_list"`
+	Fact     FactStatus `json:"fact"`
+}
+
+// SBOMRef links to one SBOM by id, with the file it was ingested from.
+type SBOMRef struct {
+	SBOMID string `json:"sbom_id"`
+	Name   string `json:"name"`
 }
 
 // EnrichmentCoverageRow is one (signal, source, state) count of stored facts.

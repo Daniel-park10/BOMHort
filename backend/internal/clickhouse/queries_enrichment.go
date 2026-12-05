@@ -185,16 +185,22 @@ func (c *Client) QuerySBOMPackageList(ctx context.Context, sbomID string) (*SBOM
 	return &l, nil
 }
 
-// QuerySBOMsForPURLs returns, per PURL, the ids of the SBOMs that contain
-// it, optionally scoped to a project. The lifecycle view needs the SBOM
-// sets, not counts: one image carries hundreds of packages of the same
-// Debian release and must count once.
-func (c *Client) QuerySBOMsForPURLs(ctx context.Context, purls []string, project string) (map[string][]string, error) {
-	out := make(map[string][]string, len(purls))
+// SBOMLink names one SBOM: its id and the file it was ingested from.
+type SBOMLink struct {
+	ID   string
+	Name string
+}
+
+// QuerySBOMsForPURLs returns, per PURL, the SBOMs that contain it,
+// optionally scoped to a project. The lifecycle view needs the SBOM sets,
+// not counts: one image carries hundreds of packages of the same Debian
+// release and must count once.
+func (c *Client) QuerySBOMsForPURLs(ctx context.Context, purls []string, project string) (map[string][]SBOMLink, error) {
+	out := make(map[string][]SBOMLink, len(purls))
 	for i := 0; i < len(purls); i += factQueryChunk {
 		chunk := purls[i:min(i+factQueryChunk, len(purls))]
 		q := `
-			SELECT purl, groupUniqArray(toString(sbom_id))
+			SELECT DISTINCT purl, toString(sbom_id), source_file
 			FROM sbom_packages
 			ARRAY JOIN package_purls AS purl
 			WHERE purl IN ?`
@@ -203,19 +209,18 @@ func (c *Client) QuerySBOMsForPURLs(ctx context.Context, purls []string, project
 			q += ` AND project = ?`
 			args = append(args, project)
 		}
-		q += ` GROUP BY purl`
 		rows, err := c.Conn.Query(ctx, q, args...)
 		if err != nil {
 			return nil, fmt.Errorf("failed to query sboms for purls: %w", err)
 		}
 		for rows.Next() {
 			var p string
-			var ids []string
-			if err := rows.Scan(&p, &ids); err != nil {
+			var l SBOMLink
+			if err := rows.Scan(&p, &l.ID, &l.Name); err != nil {
 				rows.Close()
 				return nil, fmt.Errorf("failed to scan sboms for purl: %w", err)
 			}
-			out[p] = ids
+			out[p] = append(out[p], l)
 		}
 		err = rows.Err()
 		rows.Close()

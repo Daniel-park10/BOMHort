@@ -19,7 +19,7 @@ type fakeIntelStore struct {
 	*enrich.MemoryStore
 	lists map[string]*clickhouse.SBOMPackageList
 	usage []clickhouse.PURLUsage
-	sboms map[string][]string
+	sboms map[string][]clickhouse.SBOMLink
 }
 
 func (f *fakeIntelStore) QuerySBOMPackageList(_ context.Context, id string) (*clickhouse.SBOMPackageList, error) {
@@ -33,8 +33,8 @@ func (f *fakeIntelStore) QueryPURLUsage(context.Context, string) ([]clickhouse.P
 	return f.usage, nil
 }
 
-func (f *fakeIntelStore) QuerySBOMsForPURLs(_ context.Context, purls []string, _ string) (map[string][]string, error) {
-	out := map[string][]string{}
+func (f *fakeIntelStore) QuerySBOMsForPURLs(_ context.Context, purls []string, _ string) (map[string][]clickhouse.SBOMLink, error) {
+	out := map[string][]clickhouse.SBOMLink{}
 	for _, p := range purls {
 		out[p] = f.sboms[p]
 	}
@@ -79,10 +79,10 @@ func newIntelDeps(t *testing.T) intelDeps {
 			{PURL: "pkg:deb/debian/openssl@3.0.11?distro=debian-12.7", SBOMs: 1},
 			{PURL: "pkg:npm/lodash@3.10.1", SBOMs: 3},
 		},
-		sboms: map[string][]string{
-			"pkg:deb/debian/zlib1g@1.2.11?distro=debian-10":    {"a", "b"},
-			"pkg:deb/debian/bash@5.0?distro=debian-10":         {"a", "b"},
-			"pkg:deb/debian/openssl@3.0.11?distro=debian-12.7": {"c"},
+		sboms: map[string][]clickhouse.SBOMLink{
+			"pkg:deb/debian/zlib1g@1.2.11?distro=debian-10":    {{ID: "b", Name: "web.spdx.json"}, {ID: "a", Name: "api.spdx.json"}},
+			"pkg:deb/debian/bash@5.0?distro=debian-10":         {{ID: "a", Name: "api.spdx.json"}, {ID: "b", Name: "web.spdx.json"}},
+			"pkg:deb/debian/openssl@3.0.11?distro=debian-12.7": {{ID: "c", Name: "worker.spdx.json"}},
 		},
 	}
 	mapper, err := enrich.NewEOLMapper("")
@@ -209,6 +209,9 @@ func TestEOLFleet(t *testing.T) {
 	// Two packages of the same release in the same two images count two SBOMs, not four.
 	if rows[0].Packages != 2 || rows[0].SBOMs != 2 {
 		t.Errorf("debian 10 = %+v, want 2 packages in 2 SBOMs", rows[0])
+	}
+	if l := rows[0].SBOMList; len(l) != 2 || l[0] != (dto.SBOMRef{SBOMID: "a", Name: "api.spdx.json"}) || l[1].SBOMID != "b" {
+		t.Errorf("debian 10 SBOM list = %+v, want api then web", l)
 	}
 
 	rec = httptest.NewRecorder()

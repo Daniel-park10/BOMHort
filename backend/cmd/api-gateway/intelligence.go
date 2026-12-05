@@ -22,7 +22,7 @@ type intelStore interface {
 	enrich.Store
 	QuerySBOMPackageList(ctx context.Context, sbomID string) (*clickhouse.SBOMPackageList, error)
 	QueryPURLUsage(ctx context.Context, project string) ([]clickhouse.PURLUsage, error)
-	QuerySBOMsForPURLs(ctx context.Context, purls []string, project string) (map[string][]string, error)
+	QuerySBOMsForPURLs(ctx context.Context, purls []string, project string) (map[string][]clickhouse.SBOMLink, error)
 	QueryEnrichmentCoverage(ctx context.Context) ([]clickhouse.EnrichmentCoverage, error)
 }
 
@@ -379,14 +379,15 @@ func eolFleetHandler(d intelDeps) http.HandlerFunc {
 		}
 		out := make([]dto.EOLProductUsage, 0, len(groups))
 		for _, g := range groups {
-			seen := map[string]bool{}
+			seen := map[string]string{}
 			for _, p := range g.purls {
-				for _, id := range sbomsOf[p] {
-					seen[id] = true
+				for _, l := range sbomsOf[p] {
+					seen[l.ID] = l.Name
 				}
 			}
 			g.row.Packages = len(g.purls)
 			g.row.SBOMs = uint64(len(seen))
+			g.row.SBOMList = sbomRefs(seen)
 			if status == "" || g.row.Status == status {
 				out = append(out, g.row)
 			}
@@ -404,6 +405,28 @@ func eolFleetHandler(d intelDeps) http.HandlerFunc {
 		})
 		writeJSON(w, http.StatusOK, out)
 	}
+}
+
+// eolSBOMListLimit caps the SBOMs listed per product cycle; the count in
+// EOLProductUsage.SBOMs stays exact.
+const eolSBOMListLimit = 50
+
+// sbomRefs turns an id -> name set into a list sorted by name, then id.
+func sbomRefs(seen map[string]string) []dto.SBOMRef {
+	refs := make([]dto.SBOMRef, 0, len(seen))
+	for id, name := range seen {
+		refs = append(refs, dto.SBOMRef{SBOMID: id, Name: name})
+	}
+	sort.Slice(refs, func(i, j int) bool {
+		if refs[i].Name != refs[j].Name {
+			return refs[i].Name < refs[j].Name
+		}
+		return refs[i].SBOMID < refs[j].SBOMID
+	})
+	if len(refs) > eolSBOMListLimit {
+		refs = refs[:eolSBOMListLimit]
+	}
+	return refs
 }
 
 func eolStatusRank(s string) int {

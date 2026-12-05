@@ -811,7 +811,8 @@ version is known; it is never reported as `current` without an answer.
 
 Every product cycle (runtime, framework, OS release) running in the fleet, end of life first, then
 by days until end of life. OS packages count once per image: two hundred Debian packages of one
-image are one SBOM on Debian 10.
+image are one SBOM on Debian 10. `sbom_list` names up to 50 of those SBOMs, sorted by file
+name; `sboms` is always the full count.
 
 **Parameters:**
 
@@ -827,12 +828,14 @@ image are one SBOM on Debian 10.
     "product": "debian", "cycle": "10", "status": "eol",
     "eol_date": "2024-06-30", "days_to_eol": -888,
     "packages": 212, "sboms": 34,
+    "sbom_list": [{"sbom_id": "6f2b525a-fbde-5b43-aa92-ac06a3f7220d", "name": "api.spdx.json"}],
     "fact": {"state": "ok", "source": "endoflife.date", "fetched_at": "2026-12-05T11:00:00Z"}
   },
   {
     "product": "python", "cycle": "3.12", "status": "security-only",
     "eol_date": "2028-10-31", "support_end": "2025-04-02", "cycle_latest": "3.12.12", "days_to_eol": 696,
     "packages": 3, "sboms": 3,
+    "sbom_list": [{"sbom_id": "0b7e5f3c-2d4a-5e61-9f80-1c2d3e4f5a6b", "name": "worker.spdx.json"}],
     "fact": {"state": "ok", "source": "endoflife.date", "fetched_at": "2026-12-05T11:00:00Z"}
   }
 ]

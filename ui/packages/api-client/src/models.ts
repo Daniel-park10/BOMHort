@@ -876,5 +876,12 @@ export interface EOLProductUsage {
   days_to_eol?: number;
   packages: number;
   sboms: number;
+  /** Up to 50 of the SBOMs, sorted by file name; `sboms` is the full count. */
+  sbom_list: EOLSBOMRef[];
   fact: FactStatus;
+}
+
+export interface EOLSBOMRef {
+  sbom_id: string;
+  name: string;
 }

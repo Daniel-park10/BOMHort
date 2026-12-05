@@ -33,7 +33,7 @@ import { LoadingBarComponent } from './shared/loading-bar/loading-bar.component'
         <a routerLink="/dependencies" routerLinkActive="active">Dependencies</a>
         <a routerLink="/package-search" routerLinkActive="active">Pkg Search</a>
         <a routerLink="/version-skew" routerLinkActive="active">Version Skew</a>
-        <a routerLink="/eol" routerLinkActive="active">End of Life</a>
+        <a routerLink="/eol" routerLinkActive="active" title="End of life runtimes, frameworks and OS releases">EOL</a>
       </div>
       <app-global-search></app-global-search>
       <button class="theme-toggle" (click)="toggleTheme()" [title]="dark ? 'Light mode' : 'Dark mode'">
@@ -76,7 +76,9 @@ import { LoadingBarComponent } from './shared/loading-bar/loading-bar.component'
       max-width: 180px;
       object-fit: contain;
     }
-    .nav-links { display: flex; gap: 2px; flex: 1; }
+    /* On narrow windows the links scroll inside the bar instead of pushing
+       the theme toggle off screen. */
+    .nav-links { display: flex; gap: 2px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
     .nav-links a {
       color: var(--nav-link);
       text-decoration: none;

@@ -88,6 +88,20 @@ describe('SbomIntelligenceComponent', () => {
     http.verify();
   });
 
+  it('counts security-only releases once and names releases ending soon', () => {
+    const fixture = TestBed.createComponent(SbomIntelligenceComponent);
+    const c = fixture.componentInstance;
+    c.sbomId = 'sbom-1';
+    c.ngOnChanges({ sbomId: new SimpleChange('', 'sbom-1', true) });
+    http.expectOne((r) => r.url.endsWith('/sboms/sbom-1/intelligence'))
+      .flush({ ...response, summary: { ...response.summary, security_only: 2, eol_within_90_days: 1 } });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const card = Array.from(el.querySelectorAll('.card')).find((e) => e.textContent?.includes('Security fixes only'));
+    expect(card?.querySelector('.num')?.textContent?.trim()).toBe('2');
+    expect(el.querySelector('.soon')?.textContent).toContain('1 reach end of life within 90 days');
+  });
+
   it('shows provenance in the tooltip text', () => {
     const { c } = render();
     expect(c.provenance({ state: 'ok', source: 'deps.dev', fetched_at: '2026-12-05T10:00:00Z' }))

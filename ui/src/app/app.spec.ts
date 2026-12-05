@@ -136,7 +136,7 @@ describe('App', () => {
     expect(links[8].textContent).toContain('Dependencies');
     expect(links[9].textContent).toContain('Pkg Search');
     expect(links[10].textContent).toContain('Version Skew');
-    expect(links[11].textContent).toContain('End of Life');
+    expect(links[11].textContent).toContain('EOL');
   });
 
   it('renders the global loading bar', () => {

@@ -27,17 +27,18 @@ type Quick = 'all' | 'eol' | 'major' | 'deprecated' | 'unknown';
         <button class="card" [class.on]="quick === 'deprecated'" (click)="setQuick('deprecated')" title="Marked deprecated by the registry">
           <span class="num warn">{{ d.summary.deprecated }}</span><span class="lbl">Deprecated</span>
         </button>
-        <div class="card static" title="Security fixes only, or end of life within 90 days">
-          <span class="num">{{ d.summary.security_only + d.summary.eol_within_90_days }}</span><span class="lbl">Ending soon</span>
+        <div class="card static" title="The release line still gets security fixes, but nothing else">
+          <span class="num">{{ d.summary.security_only }}</span><span class="lbl">Security fixes only</span>
         </div>
-        <button class="card" [class.on]="quick === 'unknown'" (click)="setQuick('unknown')" title="No answer yet: unsupported ecosystem, source offline or not refreshed">
-          <span class="num muted">{{ d.summary.version_unknown }}</span><span class="lbl">Not evaluated</span>
+        <button class="card" [class.on]="quick === 'unknown'" (click)="setQuick('unknown')" title="Latest version unknown: unsupported ecosystem, unparsable version, source offline or not refreshed">
+          <span class="num muted">{{ d.summary.version_unknown }}</span><span class="lbl">Latest unknown</span>
         </button>
       </div>
 
       <p class="coverage">
         Latest version known for {{ d.summary.latest_evaluated }} of {{ d.summary.packages }} packages,
         lifecycle mapped for {{ d.summary.eol_mapped }}.
+        <span class="soon" *ngIf="d.summary.eol_within_90_days">{{ d.summary.eol_within_90_days }} reach end of life within 90 days.</span>
         <button class="link" *ngIf="quick !== 'all'" (click)="setQuick('all')">Show all</button>
       </p>
 
@@ -91,6 +92,7 @@ type Quick = 'all' | 'eol' | 'major' | 'deprecated' | 'unknown';
     .num.muted { color: var(--text-secondary); }
     .lbl { font-size: 0.72rem; color: var(--text-secondary); }
     .coverage { font-size: 0.75rem; color: var(--text-secondary); margin: 0 0 10px; }
+    .soon { color: var(--severity-high); }
     .link { background: none; border: none; color: var(--accent); cursor: pointer; font-size: 0.75rem; padding: 0 4px; }
     table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
     th { text-align: left; color: var(--text-secondary); font-weight: 600; border-bottom: 1px solid var(--border); padding: 6px 8px; }
