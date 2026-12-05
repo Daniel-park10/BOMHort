@@ -31,6 +31,7 @@ import (
 	"github.com/seebom-labs/bomhort/backend/internal/config"
 	"github.com/seebom-labs/bomhort/backend/internal/depgraph"
 	"github.com/seebom-labs/bomhort/backend/internal/docstore"
+	"github.com/seebom-labs/bomhort/backend/internal/enrich"
 	"github.com/seebom-labs/bomhort/backend/internal/evidence"
 	"github.com/seebom-labs/bomhort/backend/internal/imageid"
 	"github.com/seebom-labs/bomhort/backend/internal/license"
@@ -427,6 +428,18 @@ func main() {
 		}
 		writeJSON(w, http.StatusOK, detail)
 	})
+
+	// Dependency intelligence (#509, #510, #529): outdated, end-of-life and
+	// deprecated packages, read from what the cve-refresher stored.
+	eolMapper, err := enrich.NewEOLMapper(cfg.EOLProductsFile)
+	if err != nil {
+		log.Printf("WARNING: EOL product rules from %s: %v (using built-in rules)", cfg.EOLProductsFile, err)
+		eolMapper, _ = enrich.NewEOLMapper("")
+	}
+	intel := intelDeps{store: chClient, mapper: eolMapper, offline: cfg.EnrichOffline}
+	mux.HandleFunc("GET /api/v1/sboms/{id}/intelligence", sbomIntelligenceHandler(intel))
+	mux.HandleFunc("GET /api/v1/eol", eolFleetHandler(intel))
+	mux.HandleFunc("GET /api/v1/enrichment/coverage", enrichmentCoverageHandler(intel))
 
 	// Vulnerabilities for a specific SBOM.
 	mux.HandleFunc("GET /api/v1/sboms/{id}/vulnerabilities", sbomVulnerabilitiesHandler(chClient))

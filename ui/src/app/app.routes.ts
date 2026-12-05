@@ -81,6 +81,13 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'eol',
+    loadComponent: () =>
+      import('./features/search/eol-fleet.component').then(
+        (m) => m.EolFleetComponent
+      ),
+  },
+  {
     path: 'version-skew',
     loadComponent: () =>
       import('./features/search/version-skew.component').then(

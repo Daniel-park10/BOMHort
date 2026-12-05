@@ -4,6 +4,9 @@ import { Observable } from 'rxjs';
 import {
   OwnerFilter,
   VulnListFilter,
+  EOLProductUsage,
+  IntelligenceFilter,
+  SBOMIntelligence,
   DashboardStats,
   PaginatedResponse,
   SBOMListItem,
@@ -144,6 +147,22 @@ export class ApiService {
     return this.http.get<VEXStatementItem[]>(`${this.baseUrl}/sboms/${sbomId}/vex`);
   }
 
+  /** Outdated, deprecated and end-of-life packages of one SBOM (#509, #510, #529). */
+  getSbomIntelligence(sbomId: string, page = 1, pageSize = 50, filter: IntelligenceFilter = {}): Observable<SBOMIntelligence> {
+    let params = new HttpParams().set('page', page.toString()).set('page_size', pageSize.toString());
+    if (filter.outdated) params = params.set('outdated', filter.outdated);
+    if (filter.eol) params = params.set('eol', filter.eol);
+    if (filter.deprecated) params = params.set('deprecated', 'true');
+    return this.http.get<SBOMIntelligence>(`${this.baseUrl}/sboms/${sbomId}/intelligence`, { params });
+  }
+
+  /** Product cycles running in the fleet, end of life first (#510). */
+  getEOLFleet(project = '', status = ''): Observable<EOLProductUsage[]> {
+    let params = new HttpParams();
+    if (project) params = params.set('project', project);
+    if (status) params = params.set('status', status);
+    return this.http.get<EOLProductUsage[]>(`${this.baseUrl}/eol`, { params: params.keys().length ? params : undefined });
+  }
   getSbomLicenses(sbomId: string): Observable<SBOMLicenseBreakdownItem[]> {
     return this.http.get<SBOMLicenseBreakdownItem[]>(`${this.baseUrl}/sboms/${sbomId}/licenses`);
   }

@@ -23,12 +23,13 @@ import { AdvisoryBadgeComponent } from '../../shared/advisory-badge/advisory-bad
 import { ExploitBadgeComponent } from '../../shared/exploit-badge/exploit-badge.component';
 import { primaryVulnId } from '../../shared/vuln-identity';
 
-type Tab = 'vulns' | 'licenses' | 'deps' | 'vex';
+type Tab = 'vulns' | 'licenses' | 'deps' | 'vex' | 'intel';
 
+import { SbomIntelligenceComponent } from './sbom-intelligence.component';
 @Component({
   selector: 'app-sbom-detail',
   standalone: true,
-  imports: [CommonModule, ScrollingModule, RouterModule, ScopeBadgeComponent, VulnAliasesComponent, ExploitBadgeComponent, ScopeMatrixComponent, AdvisoryBadgeComponent],
+  imports: [CommonModule, ScrollingModule, RouterModule, ScopeBadgeComponent, VulnAliasesComponent, ExploitBadgeComponent, ScopeMatrixComponent, AdvisoryBadgeComponent, SbomIntelligenceComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="sbom-detail" *ngIf="detail">
@@ -93,6 +94,14 @@ type Tab = 'vulns' | 'licenses' | 'deps' | 'vex';
         <button [class.active]="activeTab === 'vex'" (click)="activeTab = 'vex'">
           VEX ({{ vexStatements.length | number }})
         </button>
+        <button [class.active]="activeTab === 'intel'" (click)="activeTab = 'intel'">
+          Dependency health
+        </button>
+      </div>
+
+      <!-- Dependency intelligence Tab (#509, #510, #529) -->
+      <div *ngIf="activeTab === 'intel'" class="tab-content">
+        <app-sbom-intelligence [sbomId]="detail.sbom_id"></app-sbom-intelligence>
       </div>
 
       <!-- Vulnerabilities Tab -->

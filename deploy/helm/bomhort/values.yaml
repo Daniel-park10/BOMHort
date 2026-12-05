@@ -690,6 +690,22 @@ cveRefresher:
       nuclei: ""
       metasploit: ""
       exploitdb: ""
+  # Dependency intelligence (#509, #510, #529): the latest upstream version
+  # and deprecation from deps.dev, end-of-life dates from endoflife.date,
+  # for every distinct package in the fleet. One request per package and
+  # per product, facts kept for two refresh intervals. The API reads them
+  # (/sboms/{id}/intelligence, /eol); it never calls a source itself.
+  enrichment:
+    enabled: true
+    # true: never call a source. Air-gapped installs point the URLs below
+    # at a mirror instead, or run offline and read what is stored.
+    offline: false
+    latestVersion: true   # deps.dev: latest version, published date, deprecated
+    eol: true             # endoflife.date: lifecycle of runtimes, frameworks, OS
+    depsDevUrl: ""        # empty = https://api.deps.dev
+    eolUrl: ""            # empty = https://endoflife.date
+    maxPackages: 20000    # deps.dev lookups per run; the rest wait for the next run
+    timeoutMinutes: 30
   resources:
     requests:
       cpu: 100m
