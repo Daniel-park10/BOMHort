@@ -9,11 +9,13 @@ package depsdev
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -43,6 +45,8 @@ const (
 	// limit.
 	maxResponseSize = 10 << 20
 )
+
+var errPackageNotFound = errors.New("deps.dev package not found")
 
 // Resolver resolves package licenses via deps.dev.
 type Resolver struct {
@@ -265,35 +269,212 @@ type packageResponse struct {
 	} `json:"versions"`
 }
 
-// defaultVersion returns the version deps.dev marks as the package's default
-// (normally the latest release). When there is none, reason says why if
-// deps.dev gave a definite answer (license.ReasonNotPublished on 404).
-func (r *Resolver) defaultVersion(ctx context.Context, pv PackageVersion) (version, reason string) {
+// LatestStableVersion returns the greatest stable semantic version that
+// deps.dev lists for a package. Packages with ecosystem-specific version
+// schemes, prereleases only, or no strict semantic versions return an error
+// instead of a guessed answer.
+func (r *Resolver) LatestStableVersion(ctx context.Context, pv PackageVersion) (string, error) {
+	if pv.System == "" || pv.Name == "" {
+		return "", fmt.Errorf("deps.dev package system and name are required")
+	}
+	pr, err := r.fetchPackage(ctx, pv)
+	if err != nil {
+		return "", err
+	}
+	versions := make([]string, 0, len(pr.Versions))
+	for _, v := range pr.Versions {
+		versions = append(versions, v.VersionKey.Version)
+	}
+	latest, ok := LatestStableSemver(versions)
+	if !ok {
+		return "", fmt.Errorf("deps.dev package %s:%s has no strict stable semantic versions", pv.System, pv.Name)
+	}
+	return latest, nil
+}
+
+func (r *Resolver) fetchPackage(ctx context.Context, pv PackageVersion) (packageResponse, error) {
 	if err := r.limiter.Wait(ctx); err != nil {
-		return "", ""
+		return packageResponse{}, fmt.Errorf("wait for deps.dev rate limit: %w", err)
 	}
 	u := fmt.Sprintf("%s/%s/systems/%s/packages/%s",
 		r.baseURL, getAPIVersion, strings.ToLower(pv.System), url.PathEscape(pv.Name))
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
-		return "", ""
+		return packageResponse{}, fmt.Errorf("create deps.dev package request: %w", err)
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "bomhort-license-resolver")
+	req.Header.Set("User-Agent", "bomhort-enrichment")
 	resp, err := r.httpClient.Do(req)
 	if err != nil {
-		log.Printf("  deps.dev package request failed for %s: %v", pv.System+":"+pv.Name, err)
-		return "", ""
+		return packageResponse{}, fmt.Errorf("request deps.dev package %s:%s: %w", pv.System, pv.Name, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusNotFound {
-		return "", license.ReasonNotPublished
+		return packageResponse{}, fmt.Errorf("deps.dev package %s:%s: %w", pv.System, pv.Name, errPackageNotFound)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return "", ""
+		return packageResponse{}, fmt.Errorf("deps.dev package %s:%s returned HTTP %d", pv.System, pv.Name, resp.StatusCode)
 	}
 	var pr packageResponse
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxResponseSize)).Decode(&pr); err != nil {
+		return packageResponse{}, fmt.Errorf("decode deps.dev package %s:%s: %w", pv.System, pv.Name, err)
+	}
+	return pr, nil
+}
+
+// VersionDistance is the coarse upgrade class used by the mentorship issue:
+// 0 means current, 1 patch, 2 minor, 3 major, and 255 means unknown.
+type VersionDistance uint8
+
+const (
+	DistanceCurrent VersionDistance = 0
+	DistancePatch   VersionDistance = 1
+	DistanceMinor   VersionDistance = 2
+	DistanceMajor   VersionDistance = 3
+	DistanceUnknown VersionDistance = 255
+)
+
+// VersionComparison describes an installed version relative to a known latest
+// stable upstream version. Status is "current", "outdated", "newer_than_source",
+// or "unknown". Versions newer than the source's latest are not marked current.
+type VersionComparison struct {
+	CurrentVersion string          `json:"current_version"`
+	LatestVersion  string          `json:"latest_version"`
+	Distance       VersionDistance `json:"distance"`
+	Status         string          `json:"status"`
+}
+
+// CompareVersionDistance compares strict stable semantic versions. Unknown or
+// prerelease versions stay unknown; callers must not treat that as up to date.
+func CompareVersionDistance(current, latest string) VersionComparison {
+	result := VersionComparison{
+		CurrentVersion: current,
+		LatestVersion:  latest,
+		Distance:       DistanceUnknown,
+		Status:         "unknown",
+	}
+	cur, curOK := parseStableSemver(current)
+	lat, latOK := parseStableSemver(latest)
+	if !curOK || !latOK {
+		return result
+	}
+	cmp := compareSemverCore(cur, lat)
+	switch {
+	case cmp == 0:
+		result.Distance = DistanceCurrent
+		result.Status = "current"
+	case cmp > 0:
+		result.Status = "newer_than_source"
+	default:
+		result.Status = "outdated"
+		switch {
+		case cur[0] != lat[0]:
+			result.Distance = DistanceMajor
+		case cur[1] != lat[1]:
+			result.Distance = DistanceMinor
+		default:
+			result.Distance = DistancePatch
+		}
+	}
+	return result
+}
+
+// LatestStableSemver selects the greatest strict semantic version while
+// excluding prereleases and malformed versions. Build metadata does not affect
+// precedence; the returned string is the source's original version spelling.
+func LatestStableSemver(versions []string) (string, bool) {
+	var best string
+	var bestCore [3]uint64
+	found := false
+	for _, version := range versions {
+		core, ok := parseStableSemver(version)
+		if !ok {
+			continue
+		}
+		if !found || compareSemverCore(core, bestCore) > 0 {
+			best, bestCore, found = version, core, true
+		}
+	}
+	return best, found
+}
+
+func parseStableSemver(version string) ([3]uint64, bool) {
+	var core [3]uint64
+	version = strings.TrimPrefix(version, "v")
+	if version == "" {
+		return core, false
+	}
+	if plus := strings.IndexByte(version, '+'); plus >= 0 {
+		build := version[plus+1:]
+		if !validSemverBuild(build) {
+			return core, false
+		}
+		version = version[:plus]
+	}
+	if strings.Contains(version, "-") {
+		return core, false
+	}
+	parts := strings.Split(version, ".")
+	if len(parts) != 3 {
+		return core, false
+	}
+	for i, part := range parts {
+		if part == "" || (len(part) > 1 && part[0] == '0') {
+			return core, false
+		}
+		for _, r := range part {
+			if r < '0' || r > '9' {
+				return core, false
+			}
+		}
+		n, err := strconv.ParseUint(part, 10, 64)
+		if err != nil {
+			return core, false
+		}
+		core[i] = n
+	}
+	return core, true
+}
+
+func validSemverBuild(value string) bool {
+	if value == "" {
+		return false
+	}
+	for _, identifier := range strings.Split(value, ".") {
+		if identifier == "" {
+			return false
+		}
+		for _, r := range identifier {
+			if (r < '0' || r > '9') && (r < 'A' || r > 'Z') && (r < 'a' || r > 'z') && r != '-' {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func compareSemverCore(a, b [3]uint64) int {
+	for i := range a {
+		if a[i] < b[i] {
+			return -1
+		}
+		if a[i] > b[i] {
+			return 1
+		}
+	}
+	return 0
+}
+
+// defaultVersion returns the version deps.dev marks as the package's default
+// (normally the latest release). When there is none, reason says why if
+// deps.dev gave a definite answer (license.ReasonNotPublished on 404).
+func (r *Resolver) defaultVersion(ctx context.Context, pv PackageVersion) (version, reason string) {
+	pr, err := r.fetchPackage(ctx, pv)
+	if err != nil {
+		if errors.Is(err, errPackageNotFound) {
+			return "", license.ReasonNotPublished
+		}
+		log.Printf("  deps.dev package request failed for %s: %v", pv.System+":"+pv.Name, err)
 		return "", ""
 	}
 	for _, v := range pr.Versions {

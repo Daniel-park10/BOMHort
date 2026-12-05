@@ -52,6 +52,96 @@ func TestExtractPackageVersion(t *testing.T) {
 	}
 }
 
+func TestLatestStableVersion(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if r.Method != http.MethodGet || r.URL.Path != "/v3/systems/npm/packages/express" {
+			t.Fatalf("unexpected request %s %s", r.Method, r.URL.Path)
+		}
+		if got := r.Header.Get("User-Agent"); got != "bomhort-enrichment" {
+			t.Errorf("User-Agent = %q, want bomhort-enrichment", got)
+		}
+		_, _ = w.Write([]byte(`{"versions":[
+			{"versionKey":{"version":"5.0.0"}},
+			{"versionKey":{"version":"6.0.0-beta.1"}},
+			{"versionKey":{"version":"5.10.2"},"isDefault":true},
+			{"versionKey":{"version":"5.9.9+build.7"}},
+			{"versionKey":{"version":"not-a-version"}}
+		]}`))
+	}))
+	defer srv.Close()
+
+	r := NewResolverWithBaseURL(srv.URL)
+	got, err := r.LatestStableVersion(context.Background(), PackageVersion{System: "NPM", Name: "express"})
+	if err != nil {
+		t.Fatalf("LatestStableVersion returned error: %v", err)
+	}
+	if got != "5.10.2" {
+		t.Fatalf("LatestStableVersion = %q, want 5.10.2", got)
+	}
+	if calls != 1 {
+		t.Fatalf("package endpoint called %d times, want once", calls)
+	}
+}
+
+func TestLatestStableVersionErrorsAreNotConvertedToMissing(t *testing.T) {
+	for _, status := range []int{http.StatusNotFound, http.StatusTooManyRequests, http.StatusServiceUnavailable} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(status)
+			}))
+			defer srv.Close()
+			r := NewResolverWithBaseURL(srv.URL)
+			if _, err := r.LatestStableVersion(context.Background(), PackageVersion{System: "NPM", Name: "missing"}); err == nil {
+				t.Fatalf("HTTP %d was reported as a successful lookup", status)
+			}
+		})
+	}
+
+	r := NewResolverWithBaseURL("http://127.0.0.1:1")
+	if _, err := r.LatestStableVersion(context.Background(), PackageVersion{}); err == nil {
+		t.Fatal("empty package key should be rejected")
+	}
+}
+
+func TestLatestStableSemver(t *testing.T) {
+	got, ok := LatestStableSemver([]string{"v1.2.3", "1.2.10", "2.0.0-rc.1", "1.2.9+build.1", "9.9.9+broken..build", "8.0.0+foo+bar", "1.02.0", "2.0"})
+	if !ok || got != "1.2.10" {
+		t.Fatalf("LatestStableSemver = (%q, %v), want (1.2.10, true)", got, ok)
+	}
+	if got, ok := LatestStableSemver([]string{"v1.0.0-20240101000000-abcdef123456", "latest", "1.0"}); ok || got != "" {
+		t.Fatalf("LatestStableSemver prerelease-only = (%q, %v), want empty/false", got, ok)
+	}
+}
+
+func TestCompareVersionDistance(t *testing.T) {
+	tests := []struct {
+		name, current, latest string
+		status                string
+		distance              VersionDistance
+	}{
+		{"current", "1.2.3", "1.2.3", "current", DistanceCurrent},
+		{"patch", "1.2.3", "1.2.10", "outdated", DistancePatch},
+		{"minor", "1.2.3", "1.4.0", "outdated", DistanceMinor},
+		{"major", "1.2.3", "2.0.0", "outdated", DistanceMajor},
+		{"v prefix", "v1.2.3", "1.3.0", "outdated", DistanceMinor},
+		{"ahead of source", "2.0.0", "1.9.9", "newer_than_source", DistanceUnknown},
+		{"prerelease", "1.2.3-rc.1", "1.2.3", "unknown", DistanceUnknown},
+		{"invalid build metadata", "1.2.3+invalid@tag", "1.2.3", "unknown", DistanceUnknown},
+		{"calendar version", "2024.01", "2025.02", "unknown", DistanceUnknown},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := CompareVersionDistance(tt.current, tt.latest)
+			if got.Status != tt.status || got.Distance != tt.distance {
+				t.Fatalf("CompareVersionDistance(%q, %q) = (%s, %d), want (%s, %d)",
+					tt.current, tt.latest, got.Status, got.Distance, tt.status, tt.distance)
+			}
+		})
+	}
+}
+
 func TestNormalizeLicenses(t *testing.T) {
 	tests := []struct {
 		name     string
