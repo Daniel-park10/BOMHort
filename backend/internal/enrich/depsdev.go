@@ -187,9 +187,11 @@ func definite(signal Signal, subject string, state State, value string, detail m
 	}
 }
 
+// truncate shortens s to n characters, cutting on a character boundary.
 func truncate(s string, n int) string {
-	if len(s) <= n {
+	r := []rune(s)
+	if len(r) <= n {
 		return s
 	}
-	return s[:n] + "…"
+	return string(r[:n]) + "..."
 }

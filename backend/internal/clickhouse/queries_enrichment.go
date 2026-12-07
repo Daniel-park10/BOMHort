@@ -115,8 +115,8 @@ func (c *Client) SaveFacts(ctx context.Context, facts []enrich.Fact) error {
 }
 
 // EnrichmentCoverage counts stored facts per signal, source and state, and
-// how many of them are expired. It is the honest "how much do we know"
-// number for the coverage endpoint.
+// how many of them are expired. The coverage endpoint uses it to show how
+// much the sources actually know.
 type EnrichmentCoverage struct {
 	Signal  string    `json:"signal"`
 	Source  string    `json:"source"`
